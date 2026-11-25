@@ -128,8 +128,8 @@ test('the default bridge logs ECONNREFUSED without writing stdout or stderr', as
 
 test('diagnostic write failures remain observable without a terminal fallback', async (t) => {
   const f = await fixture(t);
-  const file = join(f.directory, 'not-a-log-file');
-  await mkdir(file);
+  const file = join(f.directory, 'logs', 'not-a-log-file.log');
+  await mkdir(file, { recursive: true });
   const diagnostics = new CopilotDiagnostics({ diagnosticFile: file });
   const failures = [];
   diagnostics.on('diagnostic_error', (error) => failures.push(error));
@@ -137,6 +137,13 @@ test('diagnostic write failures remain observable without a terminal fallback', 
   assert.equal(diagnostics.diagnosticError?.code, 'diagnostic_error');
   assert.equal(failures.length, 1);
   assert.equal(failures[0].message, 'Cannot write private Copilot diagnostic log');
+  await rm(file, { recursive: true });
+  diagnostics.record('bridge', new Error('connect ECONNREFUSED'));
+  assert.equal(diagnostics.diagnosticError, null);
+  assert.equal(failures.length, 1);
+  const record = JSON.parse(await readFile(file, 'utf8'));
+  assert.equal(record.event, 'adapter_error');
+  assert.equal(record.detail.code, 'ECONNREFUSED');
 });
 
 test('hook failures use only the log and required empty hook response', async (t) => {
