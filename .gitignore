@@ -1,4 +1,7 @@
 node_modules/
 dist/
 build/
+__pycache__/
+*.pyc
+.ruff_cache/
 /local.mk

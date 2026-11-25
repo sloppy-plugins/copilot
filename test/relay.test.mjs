@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -65,10 +66,14 @@ test('notification hook stays silent when Sloppy is offline', async (t) => {
   const { file, session, items } = await setup(t);
   session.online = false;
   session.lastError = 'Sloppy is not running; waiting for it to start';
-  const hook = spawn(process.execPath, [new URL('../dist/hook.mjs', import.meta.url).pathname], {
-    env: { ...process.env, SLOPPY_COPILOT_RELAY_FILE: file },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
+  const hook = spawn(
+    process.execPath,
+    [fileURLToPath(new URL('../dist/hook.mjs', import.meta.url))],
+    {
+      env: { ...process.env, SLOPPY_COPILOT_RELAY_FILE: file },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  );
   let stdout = '',
     stderr = '';
   hook.stdout.on('data', (part) => {
