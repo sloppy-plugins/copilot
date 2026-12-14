@@ -18,21 +18,24 @@ make enable
 make run
 ```
 
-Standalone dependency setup uses public `@sloppy-plugins/sdk@0.1.0` from npm. The SDK must
+Standalone dependency setup uses public `@sloppy-plugins/sdk@0.1.2` from npm. The SDK must
 be published before the default setup can succeed. `make package` bundles the
 SDK and its runtime dependencies into `build/package`; `node_modules` and local
 source dependencies are excluded. No packages are downloaded by the installed
 extension. Set `SLOPPY=/path/to/sloppy` to choose a CLI, `NPM_REGISTRY` to choose a
 registry, or `ARGS` to pass options through `make run`.
 
-Development installs override the Copilot SDK's Zod pin to 4.6.7 to include the
-oversized-collection validation fix (GHSA-mrhx-c7xc-m3w5).
+Development installs retain the Copilot SDK's Zod override to 4.6.7 for
+GHSA-mrhx-c7xc-m3w5. Tooling also pins `cross-spawn` to 7.1.1 for the
+[Windows command-injection fixes](https://github.com/advisories/GHSA-w3gc-668g-rf8f)
+and `minimatch` to 11.0.10 for the
+[shared-cache fix](https://github.com/advisories/GHSA-3924-r96c-gp9w).
 
-Start Sloppy and check **Enable Sloppy Service Server** in Settings to mirror
-requests. Installation starts disabled. An installed Copilot example takes
-precedence over the bundled adapter and remains disabled until you explicitly
-enable its code; the bundled files remain untouched. The host currently has no package replacement
-or uninstall command.
+Start Sloppy, enable **Settings → Service → Enable Sloppy service server**, and
+pair the CLI using the [connection guide](https://github.com/sloppy-plugins/cli#connect-to-sloppy).
+Plugins are installed and managed separately; Sloppy has no built-in adapters.
+Use `sloppy plugins update` or the companion's version picker for replacements,
+and `sloppy plugins remove` to uninstall a version.
 
 If the `copilot` command is missing or not executable, startup reports how to fix
 it in the terminal; confirm that `copilot --version` works before retrying.
@@ -133,20 +136,25 @@ native presenter interface for GUI-side answers; no bubble HTTP routes are used.
 
 Author: Marat Abdullin <ma@xrlt.net>.
 
-## Install through Sloppy Settings
+## Install with Sloppy Plugins Management
 
-In Settings → Plugins, browse a catalogue or choose **Load Unpacked…**
-and select this repository. Sloppy copies the plugin to its Application Support
-folder, checks the declared runtimes, and prepares private dependencies with
-progress and cancellation. Changes to this checkout do not alter installed code.
-The development manifest pins its SDK to an exact Git commit; Git access uses your
-normal credentials. Python/Node.js and Git must already be installed.
+Install [Sloppy CLI and Plugins Management](https://github.com/sloppy-plugins/cli#installation)
+separately, then open the companion app or run `sloppy plugins manage`. Browse the
+public catalogue or choose **Load Local…** and select this repository. The CLI
+copies the plugin into Application Support and prepares its declared Node.js/npm
+dependencies with progress and cancellation. Changes to this checkout do not
+alter installed code. Sloppy receives plugin registrations and messages; it does
+not download or execute plugin code.
+
+The SDK dependency is pinned to a published npm version. Source builds use
+`package-lock.json`; Git is needed only for Git sources or cloning the source
+repository. Published npm releases contain the bundled runtime code.
 
 Use the version picker to install an older release or replace an installed one.
-Sloppy previews saved Actions that will migrate or be removed; choosing an already
+The manager previews saved Actions that will migrate or be removed; choosing an already
 installed version merges the two installations. Catalogue maintainers can use the
 SDK's `sloppy-catalogue add-plugin` and `add-version` commands after committing the
-plugin manifest and source. The catalogue embeds the full manifest and commit.
+plugin manifest and source. The catalogue embeds the full manifest and pins its Git commit or registry archive.
 
 The `enable`, `disable`, and `run` targets select this checkout's exact plugin
 version, including when multiple versions are installed.
@@ -162,10 +170,18 @@ The checks are standalone; Sloppy's service and native agent binaries are option
 integration-test inputs. Release tooling requires Python 3.11+ and an authenticated
 GitHub CLI in addition to the build requirements above.
 
-A published stable GitHub Release triggers `.github/workflows/release.yml`.
-Its `vX.Y.Z` tag must match `plugin.json` and `package.json` and `package-lock.json`. The build job
-checks, tests, and saves the artifacts. Separate jobs publish those exact artifacts
-and attach the npm tarball to the GitHub Release. Prereleases do not publish.
+Pushing a stable `vX.Y.Z` tag triggers `.github/workflows/release.yml`
+automatically. Publishing a stable GitHub Release also remains supported. The tag
+must match `plugin.json`, `package.json` and `package-lock.json`, and its commit
+must already be on `main`. Prerelease versions and GitHub prereleases do not
+publish to npm's `latest` tag.
+
+The pipeline checks out the exact tag, installs locked dependencies, tests and
+builds one tarball. The `npm` job publishes that checked tarball with OIDC and
+provenance. After npm succeeds, the final job creates a draft GitHub Release if
+needed, attaches the same tarball, then publishes the draft. Existing release
+notes are preserved. Duplicate triggers and retries skip identical npm uploads
+and identical GitHub assets; different published bytes are never overwritten.
 
 Create a GitHub environment named `npm` in `sloppy-plugins/copilot`. In the npm
 settings for `@sloppy-plugins/copilot`, configure a
@@ -198,9 +214,13 @@ make version-bump                 # Increase the patch version
 make version-bump BUMP=minor      # Or a minor version
 make version-bump BUMP=major      # Or a major version
 make version-bump VERSION=1.2.3   # Or an explicit greater stable version
-# Review, commit, and push to github.com/sloppy-plugins/copilot.
-make github-release-dry-run      # Check, package, and preview locally
-make github-release              # Create the stable GitHub Release
+# Review, commit, and push the source and GitHub mirror manually.
+# Once the GitHub commit is on main and CI passes, tag that commit:
+git tag vX.Y.Z
+git push origin vX.Y.Z
+# Alternatively, create a stable GitHub Release using the existing helpers:
+make github-release-dry-run
+make github-release
 ```
 
 The bump keeps the plugin manifest and package metadata aligned without creating
@@ -208,6 +228,14 @@ a commit or tag. The first release can use the current version without a bump.
 `github-release` requires a clean checkout, verifies the exact local commit is
 available in the canonical GitHub repository, and rejects an existing tag that
 points elsewhere. No registry upload happens during dependency setup, checks,
-packaging, version bumps, or the release preview. If publication fails, rerun only
-the failed job. Published package versions are immutable; different contents
+packaging, version bumps, or the release preview. For a failed publication, rerun the failed jobs. To start a new run manually,
+select the existing tag as the workflow ref and pass that same tag as input:
+
+```sh
+gh workflow run release.yml --repo sloppy-plugins/copilot --ref vX.Y.Z -f tag=vX.Y.Z
+```
+
+Using the tag as the workflow ref keeps npm provenance tied to the source actually
+built. GitHub Actions must be enabled and the `npm` environment must allow the
+release to deploy. No npm token secret is used. Published package versions are immutable; different contents
 require a version bump.

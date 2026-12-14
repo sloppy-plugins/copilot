@@ -4,7 +4,7 @@
   "plugin": {
     "id": "copilot",
     "name": "GitHub Copilot",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "description": "Mirrors native Copilot permissions, questions, and elicitation without replacing its TUI.",
     "layouts": {
       "approval": {
