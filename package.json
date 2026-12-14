@@ -43,7 +43,7 @@
     "typescript-eslint": "8.74.0",
     "vite": "8.3.8"
   },
-  "author": "Marat Abdullin <ma@xrlt.net>",
+  "author": "Marat Abdullin <sloppy@xslc.org>",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sloppy-plugins/copilot.git"

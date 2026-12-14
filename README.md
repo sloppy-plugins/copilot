@@ -134,7 +134,7 @@ without `node_modules`. Sloppy's separate native-Copilot regression tests exerci
 actual pending-request RPCs against the Copilot TUI, using the embedded service's
 native presenter interface for GUI-side answers; no bubble HTTP routes are used.
 
-Author: Marat Abdullin <ma@xrlt.net>.
+Author: Marat Abdullin <sloppy@xslc.org>.
 
 ## Install with Sloppy Plugins Management
 
